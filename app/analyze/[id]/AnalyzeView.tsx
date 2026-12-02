@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, MotionConfig } from "framer-motion";
 import { Check, ChevronDown, Image as ImageIcon, LoaderCircle, Music, Play, Video } from "lucide-react";
@@ -30,6 +30,7 @@ const MATERIALS = [
 
 export default function AnalyzeView() {
   const params = useSearchParams();
+  const { id } = useParams<{ id: string }>();
   const source = params.get("source") ?? "your video";
   const [stage, setStage] = useState(0);
   const [mode, setMode] = useState<"learn" | "create">("learn");
@@ -141,10 +142,9 @@ export default function AnalyzeView() {
                     </li>
                   ))}
                 </ul>
-                {/* TODO: link to /upload/[id] once that page exists */}
-                <button disabled className="mt-5 w-full rounded-lg bg-accent px-5 py-3 font-semibold opacity-50 sm:w-auto">
-                  Add materials (next page)
-                </button>
+                <Link href={`/upload/${id}`} className="mt-5 block w-full rounded-lg bg-accent px-5 py-3 text-center font-semibold hover:bg-accent-hover sm:inline-block sm:w-auto">
+                  Add materials
+                </Link>
               </section>
             )}
           </motion.div>
