@@ -1,7 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import Link from "next/link";
+import StartBox from "../components/StartBox";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   motion, MotionConfig, useAnimationFrame, useInView, useMotionValue, useReducedMotion,
   useTransform, type MotionValue, type Variants,
@@ -9,7 +10,7 @@ import {
 import {
    Brain, Check, ChevronDown, Clapperboard, FolderClock, GraduationCap,
   Image as ImageIcon, LayoutDashboard, Link2, ListChecks, Map, Menu, Music, Play,
-  Upload, Video, Wand2, X,
+   Video, Wand2, X,
 } from "lucide-react";
 
 const img = (id: string, w = 1200) =>
@@ -19,7 +20,7 @@ const PHOTOS = {
   timeline: "1574717024653-61fd2cf4d44d",
   clapboard: "1485846234645-a62644f84728",
   editor: "1627244714766-94dab62ed964",
-  headphones: "1596725858508-70543890c732",
+  headphones: "1490810194309-344b3661ba39",
   screen: "1614963326505-843868e1d83a",
 };
 
@@ -121,71 +122,6 @@ function Logo() {
       </span>
       ReClip
     </a>
-  );
-}
-
-function StartBox({ id }: { id: string }) {
-  const [link, setLink] = useState("");
-  const [msg, setMsg] = useState("");
-  const [error, setError] = useState(false);
-  const [drag, setDrag] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const router = useRouter();
-
-  const analyze = (source: string) =>
-    router.push(`/analyze/${Date.now()}?source=${encodeURIComponent(source)}`);
-
-  const say = (text: string, isError = false) => {
-    setMsg(text);
-    setError(isError);
-  };
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    try {
-      const host = new URL(link.trim()).hostname.replace(/^(www|m|vm|vt)\./, "");
-      if (!["tiktok.com", "instagram.com", "youtube.com", "youtu.be"].includes(host)) throw new Error();
-      // TODO: send the link to the FastAPI backend and use the job id it returns
-      analyze(link.trim());
-    } catch {
-      say("Paste a full TikTok, Instagram or YouTube link (starting with https://).", true);
-    }
-  };
-
-  const takeFile = (file?: File) => {
-    if (!file) return;
-    if (!file.type.startsWith("video/")) return say("Please choose a video file.", true);
-    // TODO: upload to storage and use the job id the backend returns
-    analyze(file.name);
-  };
-
-  return (
-    <div
-      id={id}
-      className={`w-full max-w-lg rounded-2xl border bg-white p-4 text-left text-ink transition ${drag ? "border-brand ring-4 ring-brand/20" : "border-line"}`}
-      onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
-      onDragLeave={() => setDrag(false)}
-      onDrop={(e) => { e.preventDefault(); setDrag(false); takeFile(e.dataTransfer.files[0]); }}
-    >
-      <form onSubmit={submit} noValidate className="flex flex-col gap-2 sm:flex-row">
-        <input
-          type="url" value={link} onChange={(e) => setLink(e.target.value)}
-          placeholder="Paste a video link…" aria-label="Video link"
-          className="min-w-0 rounded-lg border border-ink/25 bg-white px-4 py-3 sm:flex-1"
-        />
-        <button type="submit" className={PRIMARY}>Start</button>
-      </form>
-      <div className={`my-3 flex items-center gap-3 text-xs ${MUTED}`}>
-        <span className="h-px flex-1 bg-line" />or<span className="h-px flex-1 bg-line" />
-      </div>
-      <button type="button" className={`${GHOST} w-full`} onClick={() => fileRef.current?.click()}>
-        <Upload className="size-4" /> Upload a video
-      </button>
-      <input ref={fileRef} type="file" accept="video/*" hidden onChange={(e) => takeFile(e.target.files?.[0])} />
-      <p role="status" className={`mt-3 text-center text-sm ${error ? "text-red-700" : MUTED}`}>
-        {msg || "No account needed to start."}
-      </p>
-    </div>
   );
 }
 
@@ -294,7 +230,8 @@ export default function Home() {
             <a key={href} href={href} onClick={() => setMenu(false)} className="hover:text-ink">{label}</a>
           ))}
         </nav>
-        <a href="#start" className={`${PRIMARY} py-2! max-md:ml-auto`}>Get started</a>
+        <Link href="/login" className="text-sm font-semibold max-md:ml-auto">Sign in</Link>
+        <a href="#start" className={`${PRIMARY} py-2! max-sm:hidden!`}>Get started</a>
         <button className="md:hidden" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
           {menu ? <X /> : <Menu />}
         </button>
@@ -358,9 +295,9 @@ export default function Home() {
           <Head title="Learn the craft, or skip to the result" />
           <div className="grid gap-6 [perspective:1200px] md:grid-cols-2">
             {[
-              { Icon: GraduationCap, title: "Learn to recreate", text: "A beginner-friendly tutorial for your reference video.", photo: PHOTOS.editor, alt: "Editor wearing headphones at a computer", cta: "Start learning", style: GHOST,
+              { Icon: GraduationCap, title: "Learn to recreate", text: "A beginner-friendly tutorial for your reference video.", photo: PHOTOS.editor, alt: "Editor wearing headphones at a computer", cta: "Start learning", href: "/learn", style: GHOST,
                 items: ["How each transition works", "How animations and text were made", "How clips were arranged", "How music and cuts line up"] },
-              { Icon: Wand2, title: "Create it for me", text: "Add your media and AI builds your version.", photo: PHOTOS.clapboard, alt: "Film clapperboard held by a road", cta: "Start creating", style: PRIMARY,
+              { Icon: Wand2, title: "Create it for me", text: "Add your media and AI builds your version.", photo: PHOTOS.clapboard, alt: "Film clapperboard held by a road", cta: "Start creating", href: "/create", style: PRIMARY,
                 items: ["Clear list of what to upload", "Your clips placed in order", "Supported effects applied", "Audio synced, then preview"] },
             ].map((m, i) => (
               <Reveal key={m.title} from="flip" delay={i * 0.15} className={`${PANEL} overflow-hidden`}>
@@ -371,7 +308,7 @@ export default function Home() {
                   <ul className={`my-5 space-y-2 text-sm ${MUTED}`}>
                     {m.items.map((x) => <li key={x} className="flex gap-2"><Check className="size-4 shrink-0 text-brand" />{x}</li>)}
                   </ul>
-                  <a href="#start" className={m.style}>{m.cta}</a>
+                  <Link href={m.href} className={m.style}>{m.cta}</Link>
                 </div>
               </Reveal>
             ))}
@@ -478,6 +415,7 @@ export default function Home() {
       <footer className={`flex flex-col items-center gap-2 border-t border-line px-5 py-10 ${MUTED}`}>
         <Logo />
         <p>See it. Learn it. Recreate it.</p>
+        <nav className="flex gap-5 text-sm font-semibold"><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></nav>
         <small>© 2026 ReClip. Photos from Unsplash.</small>
       </footer>
     </MotionConfig>

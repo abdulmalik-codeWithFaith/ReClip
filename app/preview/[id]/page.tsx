@@ -2,10 +2,13 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { motion, MotionConfig } from "framer-motion";
 import { Download, Pause, Play, Save, X } from "lucide-react";
 import { REQUIRED, useProject, type Kind } from "../../../lib/store";
+import AuthForm from "../../../components/AuthForm";
+import { firebaseAuth, firebaseReady } from "../../../lib/firebase";
+import { saveProject } from "../../../lib/projects";
 
 const PHOTO_MS = 2500;
 const VIDEO_MS = 4000;
@@ -58,16 +61,28 @@ function PreviewView() {
     }
   }, [playing, index]);
 
-  const ask = (next: "save" | "download") => {
-    setAction(next);
-    setNotice("");
-    dialog.current?.showModal();
+  const finish = async (next: "save" | "download") => {
+    // TODO: download the rendered file once your backend produces one
+    if (next === "download") return setNotice("You are signed in. Downloading will work once rendering is connected.");
+    const uid = firebaseAuth().currentUser?.uid;
+    if (!uid) return;
+    setNotice("Saving…");
+    try {
+      await saveProject(uid, id, { photos: files.photo.length, videos: files.video.length, hasMusic: files.audio.length > 0 });
+      setNotice("Project details saved. Your media files are not stored yet.");
+    } catch {
+      setNotice("Saving failed. Check that Firestore is created and its rules are published.");
+    }
   };
 
-  const signIn = (e?: FormEvent) => {
-    e?.preventDefault();
-    // TODO: sign in with Firebase Auth, link this guest project to the user, then save or download
-    setNotice("Sign-in is not connected yet. Nothing was sent.");
+  const ask = async (next: "save" | "download") => {
+    setAction(next);
+    setNotice("");
+    if (firebaseReady) {
+      await firebaseAuth().authStateReady();
+      if (firebaseAuth().currentUser) return finish(next);
+    }
+    dialog.current?.showModal();
   };
 
   return (
@@ -130,6 +145,10 @@ function PreviewView() {
           </>
         )}
 
+        <p role="status" className="mt-4 text-center text-sm">{notice}</p>
+
+        <Link href="/dashboard" className="mt-2 block text-center text-sm font-semibold underline underline-offset-4">My projects</Link>
+
         <dialog ref={dialog} aria-labelledby="auth-title"
           className="m-auto w-[calc(100%-32px)] max-w-sm rounded-2xl bg-white p-6 text-ink backdrop:bg-ink/60">
           <div className="flex items-start justify-between gap-3">
@@ -139,17 +158,9 @@ function PreviewView() {
             <button onClick={() => dialog.current?.close()} aria-label="Close" className="p-1"><X className="size-5" /></button>
           </div>
           <p className="mt-2 text-sm text-muted">Create a free account or sign in. Your project stays here while you do.</p>
-          <button onClick={() => signIn()} className="mt-5 w-full rounded-lg border border-ink/25 py-3 font-semibold">
-            Continue with Google
-          </button>
-          <form onSubmit={signIn} className="mt-4 space-y-3">
-            <input type="email" required autoComplete="email" placeholder="Email" aria-label="Email"
-              className="w-full rounded-lg border border-ink/25 px-4 py-3" />
-            <input type="password" required minLength={6} autoComplete="current-password" placeholder="Password" aria-label="Password"
-              className="w-full rounded-lg border border-ink/25 px-4 py-3" />
-            <button type="submit" className="w-full rounded-lg bg-accent py-3 font-semibold">Continue with email</button>
-          </form>
-          <p role="status" className="mt-3 text-center text-sm text-red-700">{notice}</p>
+          <div className="mt-5">
+            <AuthForm onSuccess={() => { dialog.current?.close(); finish(action); }} />
+          </div>
         </dialog>
       </main>
     </MotionConfig>

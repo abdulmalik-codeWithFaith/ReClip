@@ -33,7 +33,7 @@ export default function AnalyzeView() {
   const { id } = useParams<{ id: string }>();
   const source = params.get("source") ?? "your video";
   const [stage, setStage] = useState(0);
-  const [mode, setMode] = useState<"learn" | "create">("learn");
+  const [mode, setMode] = useState<"learn" | "create">(params.get("mode") === "create" ? "create" : "learn");
   const [open, setOpen] = useState(0);
   const done = stage >= STAGES.length;
 
