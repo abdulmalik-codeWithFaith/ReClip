@@ -46,7 +46,7 @@ app = FastAPI(title="ReClip API", lifespan=lifespan)
 app.middleware("http")(guard_uploads)  # added before CORS so refusals still reach the browser
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+        allow_origins=["http://localhost:3000", "https://reclip-p9kb.onrender.com"],
     allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["*"],
 )
