@@ -8,14 +8,6 @@ import Header from "../../../components/Header";
 import { firebaseAuth, firebaseReady } from "../../../lib/firebase";
 import { listProjects, type Project } from "../../../lib/projects";
 
-// Sample data until the backend saves a real blueprint with each project
-const BLUEPRINT = [
-  ["0:00 to 0:03", "Slow zoom on the first photo"],
-  ["0:03 to 0:05", "Cut on the beat"],
-  ["0:05 to 0:09", "Title fades in"],
-  ["0:09 to 0:16", "Two video clips with a cross-fade"],
-];
-
 export default function ProjectPage() {
   return (
     <Suspense fallback={<p className="p-10 text-center text-muted">Loading…</p>}>
@@ -61,15 +53,19 @@ function ProjectView() {
               {project.updatedAt ? ` Saved ${project.updatedAt.toDate().toLocaleDateString()}.` : ""}
             </p>
             <h2 className="mt-8 font-display text-2xl font-bold">Editing blueprint</h2>
-            <p className="text-sm text-muted">This is a sample. Real blueprints are not saved yet.</p>
-            <ol className="mt-4 space-y-3">
-              {BLUEPRINT.map(([time, step]) => (
-                <li key={time} className="rounded-xl border border-line bg-white p-4">
-                  <p className="font-semibold">{step}</p>
-                  <p className="text-sm text-muted">{time}</p>
-                </li>
-              ))}
-            </ol>
+            {project.blueprint?.length ? (
+              <ol className="mt-4 space-y-3">
+                {project.blueprint.map((step) => (
+                  <li key={step.time} className="rounded-xl border border-line bg-white p-4">
+                    <p className="font-semibold">{step.name}</p>
+                    <p className="text-sm text-muted">{step.time}</p>
+                    {step.facts.length > 0 && <p className="mt-1 text-sm text-muted">{step.facts.join(". ")}</p>}
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="mt-2 text-sm text-muted">No blueprint was saved with this project. Save it again from a new video to keep one.</p>
+            )}
             <Link href={`/upload/${id}`} className="mt-6 inline-block rounded-lg bg-accent px-5 py-3 font-semibold">Add files again</Link>
           </>
         )}

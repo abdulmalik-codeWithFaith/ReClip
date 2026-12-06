@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { deleteUser, onAuthStateChanged, sendPasswordResetEmail, signOut, updateProfile, type User } from "firebase/auth";
 import Header from "../../components/Header";
+import { deleteVideo } from "../../lib/api";
 import { firebaseAuth, firebaseReady } from "../../lib/firebase";
 import { deleteProject, listProjects } from "../../lib/projects";
 
@@ -56,7 +57,11 @@ export default function SettingsPage() {
     if (!window.confirm("Delete your account and all saved projects? This cannot be undone.")) return;
     run(async () => {
       const projects = await listProjects(user.uid);
-      await Promise.all(projects.map((p) => deleteProject(user.uid, p.id)));
+      const token = await user.getIdToken();
+      for (const p of projects) {
+        if (p.hasVideo) await deleteVideo(p.id, token);
+        await deleteProject(user.uid, p.id);
+      }
       await deleteUser(user);
     }, "Account deleted.");
   };
@@ -93,7 +98,7 @@ export default function SettingsPage() {
 
         <section className={`${CARD} border-red-700/40`}>
           <h2 className="font-semibold">Delete account</h2>
-          <p className="text-sm text-muted">Removes your account and saved projects.</p>
+          <p className="text-sm text-muted">Removes your account, saved projects and stored videos. The engine must be running.</p>
           <button disabled={busy} onClick={removeAccount} className={`${BUTTON} border-red-700 text-red-700`}>Delete my account</button>
         </section>
       </main>

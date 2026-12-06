@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 import { motion, MotionConfig } from "framer-motion";
 import { Film, Play, Plus, Trash2 } from "lucide-react";
+import { deleteVideo, videoLink } from "../../lib/api";
 import { firebaseAuth, firebaseReady } from "../../lib/firebase";
 import { deleteProject, listProjects, type Project } from "../../lib/projects";
 
@@ -36,10 +37,23 @@ export default function DashboardPage() {
   const remove = async (id: string) => {
     if (!user || !window.confirm("Delete this project? This cannot be undone.")) return;
     try {
+      // Remove the stored video first, so none is left behind without a project
+      if (projects?.find((p) => p.id === id)?.hasVideo) await deleteVideo(id, await user.getIdToken());
       await deleteProject(user.uid, id);
       setProjects((list) => list?.filter((p) => p.id !== id) ?? null);
     } catch {
       setError("That project could not be deleted. Try again.");
+    }
+  };
+
+  const download = async (id: string) => {
+    if (!user) return;
+    setError("");
+    try {
+      const { url } = await videoLink(id, await user.getIdToken());
+      window.location.assign(url);
+    } catch (problem) {
+      setError((problem as Error).message);
     }
   };
 
@@ -100,7 +114,13 @@ export default function DashboardPage() {
                 <p className="mt-2 text-sm text-muted">
                   {p.photos} photos, {p.videos} video clips{p.hasMusic ? ", music" : ""}
                 </p>
-                <p className="mt-1 text-sm text-muted">Not rendered. Media files are not stored yet.</p>
+                {p.hasVideo ? (
+                  <button onClick={() => download(p.id)} className="mt-3 block rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold">
+                    Download video
+                  </button>
+                ) : (
+                  <p className="mt-1 text-sm text-muted">No stored video.</p>
+                )}
                 <Link href={`/project/${p.id}`} className="mt-4 inline-block text-sm font-semibold underline underline-offset-4">
                   Open project
                 </Link>

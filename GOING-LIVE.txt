@@ -1,0 +1,30 @@
+GOING LIVE (the steps need your own accounts, so I cannot do them for you)
+
+BEFORE ANYTHING
+- Make sure backend/.env is in .gitignore and was never pushed. If a key was ever shared, make a new one.
+- CORS: backend/main.py only allows http://localhost:3000. Add your website address there.
+
+1. ENGINE (needs a server with a few GB of memory; video work is heavy)
+   Use Render, Railway or Fly.io with the Dockerfile in backend/.
+   Set these environment variables on the host (never in the code):
+     GEMINI_API_KEY, FIREBASE_PROJECT_ID, CLOUDINARY_CLOUD_NAME,
+     CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET
+   Keep it at ONE instance for now: jobs and uploads live in that instance's memory
+   and disk. Running two would lose people's videos mid-render. Redis and Celery
+   (a shared job queue) are the fix before you scale past one instance.
+
+2. WEBSITE
+   Import the reclip folder into Vercel. Set the same NEXT_PUBLIC_FIREBASE_* values
+   from .env.local, plus NEXT_PUBLIC_API_URL = your engine address (https://...).
+
+3. FIREBASE
+   Authentication > Settings > Authorized domains: add your Vercel domain.
+   Publish firestore.rules.
+
+4. TEST THE LIVE SITE
+   Upload a reference, make a video, sign up, download, save, and open the project.
+
+BEFORE REAL USERS
+- Privacy and Terms are drafts. Have a lawyer review them.
+- Gemini's terms bar apps likely used by under-18s. Check this against your audience.
+- Users upload other people's videos. Decide what you allow and write it in the Terms.

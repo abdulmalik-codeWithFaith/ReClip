@@ -1,0 +1,16 @@
+fastapi
+uvicorn[standard]
+python-multipart
+scenedetect
+opencv-python-headless
+librosa
+numpy
+imageio-ffmpeg
+pytest
+httpx
+google-genai
+python-dotenv
+pillow
+google-auth
+requests
+cloudinary

@@ -2,16 +2,15 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
-import { motion, MotionConfig } from "framer-motion";
-import { Download, Pause, Play, Save, X } from "lucide-react";
-import { REQUIRED, useProject, type Kind } from "../../../lib/store";
+import { Suspense, useRef, useState } from "react";
+import { MotionConfig } from "framer-motion";
+import { Download, Play, Save, X } from "lucide-react";
+import { downloadVideo, getAnalysis, saveVideo, videoUrl } from "../../../lib/api";
+import { useProject } from "../../../lib/store";
 import AuthForm from "../../../components/AuthForm";
 import { firebaseAuth, firebaseReady } from "../../../lib/firebase";
-import { saveProject } from "../../../lib/projects";
-
-const PHOTO_MS = 2500;
-const VIDEO_MS = 4000;
+import { saveProject, type Project } from "../../../lib/projects";
+import { sectionFacts, sectionName } from "../../../lib/sections";
 
 export default function PreviewPage() {
   return (
@@ -23,55 +22,58 @@ export default function PreviewPage() {
 
 function PreviewView() {
   const { id } = useParams<{ id: string }>();
-  const { projectId, files } = useProject();
-  const [index, setIndex] = useState(0);
-  const [playing, setPlaying] = useState(false);
+  const { projectId, files, renderId } = useProject();
   const [action, setAction] = useState<"save" | "download">("download");
   const [notice, setNotice] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
-  const audio = useRef<HTMLAudioElement>(null);
-  const video = useRef<HTMLVideoElement>(null);
+  const src = projectId === id && renderId ? videoUrl(renderId) : "";
 
-  const hasFiles =
-    projectId === id &&
-    (Object.entries(REQUIRED) as [Kind, number][]).every(([kind, n]) => files[kind].length >= n);
-  const clips = hasFiles ? [...files.photo, ...files.video] : [];
-  const current = clips[index];
-  const isPhoto = current?.file.type.startsWith("image/");
-  const music = hasFiles ? files.audio[0] : undefined;
-
-  // Move to the next clip while playing
-  useEffect(() => {
-    if (!playing || !current) return;
-    const t = setTimeout(() => {
-      if (index === clips.length - 1) {
-        setPlaying(false);
-        setIndex(0);
-        if (audio.current) audio.current.currentTime = 0;
-      } else setIndex(index + 1);
-    }, isPhoto ? PHOTO_MS : VIDEO_MS);
-    return () => clearTimeout(t);
-  }, [playing, index, current, isPhoto, clips.length]);
-
-  // Keep the music and the current video in step with the play button
-  useEffect(() => {
-    for (const el of [audio.current, video.current]) {
-      if (playing) el?.play().catch(() => {});
-      else el?.pause();
+  const download = async () => {
+    setNotice("Preparing your download…");
+    try {
+      const token = await firebaseAuth().currentUser?.getIdToken();
+      if (!token || !renderId) throw new Error("Sign in to download your video.");
+      const url = URL.createObjectURL(await downloadVideo(renderId, token));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "reclip-video.mp4";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      setNotice("Download started.");
+    } catch (error) {
+      setNotice((error as Error).message);
     }
-  }, [playing, index]);
+  };
 
   const finish = async (next: "save" | "download") => {
-    // TODO: download the rendered file once your backend produces one
-    if (next === "download") return setNotice("You are signed in. Downloading will work once rendering is connected.");
-    const uid = firebaseAuth().currentUser?.uid;
-    if (!uid) return;
-    setNotice("Saving…");
+    if (next === "download") return download();
+    const user = firebaseAuth().currentUser;
+    if (!user || !renderId) return;
+    setNotice("Saving your video…");
     try {
-      await saveProject(uid, id, { photos: files.photo.length, videos: files.video.length, hasMusic: files.audio.length > 0 });
-      setNotice("Project details saved. Your media files are not stored yet.");
+      await saveVideo(renderId, id, await user.getIdToken());
+    } catch (error) {
+      return setNotice((error as Error).message);
+    }
+    try {
+      const photos = files.media.filter((i) => i.file.type.startsWith("image/")).length;
+      // The blueprint is kept with the project so it can be read later. If the engine has forgotten it, save without.
+      let blueprint: Project["blueprint"];
+      try {
+        const job = await getAnalysis(id);
+        blueprint = job.status !== "done" ? undefined : job.result.blueprint.sections.map((s, i) => ({
+          name: sectionName(s, i),
+          time: `${s.start.toFixed(1)}s to ${s.end.toFixed(1)}s`,
+          facts: sectionFacts(s),
+        }));
+      } catch {}
+      await saveProject(user.uid, id, {
+        photos, videos: files.media.length - photos, hasMusic: files.audio.length > 0, hasVideo: true,
+        ...(blueprint ? { blueprint } : {}),
+      });
+      setNotice("Saved. Find it under My projects.");
     } catch {
-      setNotice("Saving failed. Check that Firestore is created and its rules are published.");
+      setNotice("Video stored, but the project list was not updated. Check your Firestore rules and press Save again.");
     }
   };
 
@@ -98,41 +100,18 @@ function PreviewView() {
       </header>
 
       <main className="mx-auto max-w-3xl px-5 pb-20">
-        {!current ? (
+        {!src ? (
           <>
             <h1 className="font-display text-4xl font-bold tracking-tight">Nothing to preview yet</h1>
-            <p className="mt-3 text-muted">Your selected files were cleared. Add them again to continue.</p>
+            <p className="mt-3 text-muted">Add your materials and generate a video first.</p>
             <Link href={`/upload/${id}`} className="mt-6 inline-block rounded-lg bg-accent px-5 py-3 font-semibold">Add materials</Link>
           </>
         ) : (
           <>
             <h1 className="font-display text-4xl font-bold tracking-tight md:text-5xl">Preview your video</h1>
-            <p className="mt-2 text-muted">This stand-in plays your files in order. It has no edits applied until rendering is connected.</p>
-
-            <div className="mx-auto mt-6 max-w-xs rounded-2xl bg-brand p-3 text-white">
-              <div className="relative aspect-[9/16] overflow-hidden rounded-lg bg-ink">
-                {isPhoto ? (
-                  <motion.img key={current.id} src={current.url} alt={current.file.name} className="size-full object-cover"
-                    initial={{ opacity: 0, scale: 1 }} animate={{ opacity: 1, scale: playing ? 1.12 : 1 }}
-                    transition={{ opacity: { duration: 0.4 }, scale: { duration: PHOTO_MS / 1000 } }} />
-                ) : (
-                  <video key={current.id} ref={video} src={current.url} muted playsInline preload="auto" className="size-full object-cover" />
-                )}
-                <button onClick={() => setPlaying(!playing)} aria-label={playing ? "Pause" : "Play"}
-                  className="absolute bottom-3 left-3 grid size-12 place-items-center rounded-full bg-accent text-ink">
-                  {playing ? <Pause className="size-5 fill-current" /> : <Play className="size-5 fill-current" />}
-                </button>
-              </div>
-              <div className="mt-3 flex gap-1">
-                {clips.map((clip, i) => (
-                  <button key={clip.id} onClick={() => setIndex(i)} aria-label={`Show clip ${i + 1}`} aria-current={i === index}
-                    className="flex-1 py-2">
-                    <span className={`block h-1.5 rounded-full ${i <= index ? "bg-accent" : "bg-white/25"}`} />
-                  </button>
-                ))}
-              </div>
-              {music && <audio ref={audio} src={music.url} />}
-            </div>
+            <p className="mt-2 text-muted">Shot lengths follow your reference, with the text and transitions you chose. This preview is low resolution; sign in to download the full version.</p>
+            <video src={src} controls playsInline controlsList="nodownload"
+              className="mx-auto mt-6 max-h-[70vh] w-full max-w-sm rounded-2xl bg-ink" />
 
             <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
               <button onClick={() => ask("download")} className="flex items-center justify-center gap-2 rounded-lg bg-accent px-5 py-3 font-semibold hover:bg-accent-hover">

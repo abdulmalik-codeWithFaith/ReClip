@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { Upload } from "lucide-react";
+import { startAnalysis } from "../lib/api";
 
 const BTN =
   "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg px-5 py-3 text-sm font-semibold transition-colors";
@@ -15,11 +16,9 @@ export default function StartBox({ id, mode = "learn" }: { id: string; mode?: "l
   const [msg, setMsg] = useState("");
   const [error, setError] = useState(false);
   const [drag, setDrag] = useState(false);
+  const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
-
-  const analyze = (source: string) =>
-    router.push(`/analyze/${Date.now()}?mode=${mode}&source=${encodeURIComponent(source)}`);
 
   const say = (text: string, isError = false) => {
     setMsg(text);
@@ -28,21 +27,25 @@ export default function StartBox({ id, mode = "learn" }: { id: string; mode?: "l
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    try {
-      const host = new URL(link.trim()).hostname.replace(/^(www|m|vm|vt)\./, "");
-      if (!["tiktok.com", "instagram.com", "youtube.com", "youtu.be"].includes(host)) throw new Error();
-      // TODO: send the link to the FastAPI backend and use the job id it returns
-      analyze(link.trim());
-    } catch {
-      say("Paste a full TikTok, Instagram or YouTube link (starting with https://).", true);
-    }
+    say("Links are not supported yet. Download your own copy and upload the file.", true);
   };
 
-  const takeFile = (file?: File) => {
-    if (!file) return;
-    if (!file.type.startsWith("video/")) return say("Please choose a video file.", true);
-    // TODO: upload to storage and use the job id the backend returns
-    analyze(file.name);
+  const takeFile = async (file?: File) => {
+    if (!file || busy) return;
+    if (!/\.(mp4|mov|m4v|webm)$/i.test(file.name)) return say("Upload an MP4, MOV, M4V or WebM video.", true);
+    if (file.size > 100 * 1024 * 1024) return say("Videos must be 100 MB or smaller.", true);
+    setBusy(true);
+    say("Uploading your video…");
+    try {
+      const { id: jobId } = await startAnalysis(file);
+      router.push(`/analyze/${jobId}?mode=${mode}&source=${encodeURIComponent(file.name)}`);
+      say("");
+    } catch (problem) {
+      say((problem as Error).message, true);
+    } finally {
+      setBusy(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
   };
 
   return (
@@ -59,17 +62,17 @@ export default function StartBox({ id, mode = "learn" }: { id: string; mode?: "l
           placeholder="Paste a video link…" aria-label="Video link"
           className="min-w-0 rounded-lg border border-ink/25 bg-white px-4 py-3 sm:flex-1"
         />
-        <button type="submit" className={PRIMARY}>Start</button>
+        <button type="submit" disabled={busy} className={PRIMARY}>Start</button>
       </form>
       <div className={`my-3 flex items-center gap-3 text-xs ${MUTED}`}>
         <span className="h-px flex-1 bg-line" />or<span className="h-px flex-1 bg-line" />
       </div>
-      <button type="button" className={`${GHOST} w-full`} onClick={() => fileRef.current?.click()}>
-        <Upload className="size-4" /> Upload a video
+      <button type="button" disabled={busy} className={`${GHOST} w-full disabled:opacity-50`} onClick={() => fileRef.current?.click()}>
+        <Upload className="size-4" /> {busy ? "Uploading…" : "Upload a video"}
       </button>
       <input ref={fileRef} type="file" accept="video/*" hidden onChange={(e) => takeFile(e.target.files?.[0])} />
       <p role="status" className={`mt-3 text-center text-sm ${error ? "text-red-700" : MUTED}`}>
-        {msg || "No account needed to start."}
+        {msg || "No account needed. Videos may be analysed with Google Gemini."}
       </p>
     </div>
   );

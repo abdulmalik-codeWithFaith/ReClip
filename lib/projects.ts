@@ -4,14 +4,14 @@ import {
 import { firebaseAuth } from "./firebase";
 
 export type Project = {
-  id: string; photos: number; videos: number; hasMusic: boolean; updatedAt: Timestamp | null;
+  id: string; photos: number; videos: number; hasMusic: boolean; hasVideo?: boolean; blueprint?: { name: string; time: string; facts: string[] }[]; updatedAt: Timestamp | null;
 };
 
 const db = () => getFirestore(firebaseAuth().app);
 const projectsOf = (uid: string) => collection(db(), "users", uid, "projects");
 
-// Saves the project details only. The media files need Cloudflare R2 and your backend.
-export function saveProject(uid: string, id: string, data: Pick<Project, "photos" | "videos" | "hasMusic">) {
+// Saves the project details. The finished video is stored separately by the engine in R2.
+export function saveProject(uid: string, id: string, data: Pick<Project, "photos" | "videos" | "hasMusic" | "hasVideo" | "blueprint">) {
   return setDoc(doc(projectsOf(uid), id), { ...data, updatedAt: serverTimestamp() });
 }
 
