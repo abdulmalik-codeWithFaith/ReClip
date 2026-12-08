@@ -11,7 +11,7 @@ from scenedetect import ContentDetector, detect
 
 import blueprint
 
-MAX_SECONDS = 90
+MAX_SECONDS = 35   # frames are held in memory while measuring, so length is limited
 
 
 def video_info(path: str) -> dict:
@@ -57,11 +57,20 @@ def find_beats(path: str, input_format: str | None = None) -> dict:
     }
 
 
+def in_own_process(function, *args):
+    from concurrent.futures import ProcessPoolExecutor
+    from multiprocessing import get_context
+    with ProcessPoolExecutor(max_workers=1, mp_context=get_context("spawn")) as pool:
+        return pool.submit(function, *args).result()
+
+
 def analyze(path: str) -> dict:
     info = video_info(path)
     if info["duration"] > MAX_SECONDS:
         raise ValueError(f"Videos must be {MAX_SECONDS} seconds or shorter.")
     cuts = [scene["start"] for scene in find_scenes(path, info["duration"])[1:]]
-    plan = blueprint.build(path, info["duration"], cuts)
+    # Each heavy step runs in its own short-lived process, so its memory is returned
+    # to the computer before the next one starts. This keeps small servers from crashing.
+    plan = in_own_process(blueprint.build, path, info["duration"], cuts)
     shots = [{"start": s["start"], "end": s["end"]} for section in plan["sections"] for s in section["shots"]]
-    return {**info, "scenes": shots, "blueprint": plan, "audio": find_beats(path)}
+    return {**info, "scenes": shots, "blueprint": plan, "audio": in_own_process(find_beats, path)}

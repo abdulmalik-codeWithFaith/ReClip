@@ -2,7 +2,7 @@
 import cv2
 import numpy as np
 
-WIDTH = 288
+WIDTH = 240
 FRINGE_WIDTH = 576   # colour fringes are only a few pixels wide, so they need a larger copy
 MIN_GAP = 0.2        # two changes closer than this are one change
 QUICK = 2.5          # a run of shots shorter than this is one montage
@@ -35,9 +35,13 @@ def tear_score(gray: np.ndarray) -> float:
 
 def soft_transitions(frames: list[np.ndarray], fps: float) -> list[dict]:
     """White flashes, and short bursts of heavy blur (with or without a spin)."""
-    grays = [cv2.cvtColor(f, cv2.COLOR_BGR2GRAY).astype(np.float32) for f in frames]
-    bright = np.array([g.mean() for g in grays])
-    sharp = np.array([cv2.Laplacian(g, cv2.CV_32F).var() for g in grays])
+    # one picture at a time: keeping a float copy of every frame needs gigabytes
+    bright = np.zeros(len(frames))
+    sharp = np.zeros(len(frames))
+    for k, frame in enumerate(frames):
+        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        bright[k] = gray.mean()
+        sharp[k] = cv2.Laplacian(gray, cv2.CV_32F).var()
     span = int(fps * 0.7)
     found = []
 
@@ -61,7 +65,7 @@ def soft_transitions(frames: list[np.ndarray], fps: float) -> list[dict]:
         flashed = any(f["from"] - 6 <= j and i <= f["to"] + 2 for f in found if f["kind"] == "flash")
         if 2 <= j - i <= fps * 0.6 and not flashed:
             deepest = i + int(np.argmin(sharp[i:j]))
-            turning = max(spin_score(grays[k]) for k in range(i, j))
+            turning = max(spin_score(cv2.cvtColor(frames[k], cv2.COLOR_BGR2GRAY).astype(np.float32)) for k in range(i, j))
             found.append({"time": deepest / fps, "kind": "spin" if turning > 2.5 else "blur", "from": i, "to": j})
         i = j
     return found

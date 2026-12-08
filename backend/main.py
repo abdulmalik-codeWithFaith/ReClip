@@ -53,7 +53,7 @@ app.add_middleware(
 
 # Kept in memory for development. Redis + Celery will replace this.
 jobs_lock = Lock()
-workers = Semaphore(2)
+workers = Semaphore(1)  # one video at a time keeps memory low
 app.include_router(renders)
 app.include_router(make_storage_router(renders.finished_path))
 

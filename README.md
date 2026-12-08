@@ -172,7 +172,7 @@ Vercel only hosts the website. The engine needs its own host.
 ## Known limits
 
 - **Memory:** the engine keeps jobs in memory. Run one instance, and expect jobs to be lost on restart.
-- **Limits:** uploads are 100 MB, references are analysed up to 90 seconds, and the engine caps files per video and uploads per hour.
+- **Limits:** uploads are 100 MB, references are analysed up to 35 seconds (longer videos use too much memory for a small server), and the engine caps files per video and uploads per hour.
 - **Cloudinary:** 20 saved videos per user, 100 MB each.
 - **Untested by the author against live services:** Firebase sign-in and data, Cloudinary, and the CapCut lessons inside the app.
 - **Legal:** the Privacy and Terms pages are drafts that need a lawyer's review. Users upload other people's videos, so decide what you allow and write it in the Terms. Gemini's terms bar apps likely used by under-18s, so check that against your audience.
